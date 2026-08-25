@@ -4,17 +4,37 @@ import { SQLStatement } from "sql-template-strings";
 
 type SqlLike = SQLStatement | string;
 
+const textTypeParsers = new Map<number, (value: string) => unknown>([
+    [pg.types.builtins.DATE, (value) => value],
+    [pg.types.builtins.INT8, (value) => parseInt(value, 10)],
+    [pg.types.builtins.NUMERIC, (value) => parseFloat(value)],
+]);
+
+const defaultTypes: pg.CustomTypesConfig = {
+    getTypeParser: ((oid: number, format?: "text" | "binary") => {
+        if (format !== "binary") {
+            const parser = textTypeParsers.get(oid);
+            if (parser) return parser;
+        }
+        return pg.types.getTypeParser(oid as never, format as never);
+    }) as pg.CustomTypesConfig["getTypeParser"],
+};
+
 export class DbPool {
     private readonly asyncLocalStorage: AsyncLocalStorage<pg.PoolClient>;
     private readonly pool: pg.Pool;
 
-    public constructor(config?: pg.PoolConfig) {
+    public constructor(
+        config?: pg.PoolConfig,
+        onError?: (error: Error) => void,
+    ) {
         this.asyncLocalStorage = new AsyncLocalStorage();
-        pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
-        pg.types.setTypeParser(pg.types.builtins.INT8, (value) =>
-            parseInt(value, 10),
+        this.pool = new pg.Pool({ types: defaultTypes, ...config });
+        this.pool.on(
+            "error",
+            onError ??
+                ((error) => console.error("pg idle client error", error)),
         );
-        this.pool = new pg.Pool(config);
     }
 
     public async executeQuery<T extends pg.QueryResultRow>(
@@ -27,7 +47,7 @@ export class DbPool {
         }
 
         try {
-            return client.query<T>(statement);
+            return await client.query<T>(statement);
         } finally {
             if (shouldReleaseClient) {
                 client.release();
@@ -37,15 +57,19 @@ export class DbPool {
 
     public async transaction<T>(callback: () => Promise<T>): Promise<T> {
         const client = await this.pool.connect();
-        await client.query("BEGIN");
         try {
-            return this.asyncLocalStorage.run(client, async () => {
+            await client.query("BEGIN");
+            return await this.asyncLocalStorage.run(client, async () => {
                 const result = await callback();
                 await client.query("COMMIT");
                 return result;
             });
         } catch (error) {
-            await client.query("ROLLBACK");
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // Rethrow the original error, not a ROLLBACK failure.
+            }
             throw error;
         } finally {
             client.release();

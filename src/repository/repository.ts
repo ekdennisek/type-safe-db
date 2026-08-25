@@ -1,5 +1,5 @@
 import { SQLStatement } from "sql-template-strings";
-import { DbPool } from "./dbPool.js";
+import { DbPool } from "../dbPool.js";
 import pg from "pg";
 import { z } from "zod";
 

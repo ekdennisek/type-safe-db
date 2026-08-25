@@ -1,6 +1,6 @@
 {
     "name": "@ekdennisek/type-safe-db",
-    "version": "1.0.8",
+    "version": "2.0.0",
     "description": "Database access with a layer of type safety on top",
     "scripts": {
         "build": "rm -rf lib && tsc",
@@ -12,8 +12,16 @@
     "files": [
         "lib/**/*"
     ],
-    "exports": "./lib/index.js",
-    "types": "./lib/index.d.ts",
+    "exports": {
+        "./repository": {
+            "types": "./lib/repository/index.d.ts",
+            "default": "./lib/repository/index.js"
+        },
+        "./queries": {
+            "types": "./lib/queries/index.d.ts",
+            "default": "./lib/queries/index.js"
+        }
+    },
     "homepage": "https://github.com/ekdennisek/type-safe-db",
     "repository": {
         "type": "git",
