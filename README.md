@@ -4,6 +4,13 @@ A layer of type safety (zod) on top of database (pg) access methods.
 
 As of 2.0.0 there is no root export - pick one of the two entry points below.
 
+As of 3.0.0 zod is a peer dependency and must be zod 4. Install it alongside
+this package, and pass schemas built with that same zod:
+
+```
+npm install @ekdennisek/type-safe-db zod
+```
+
 ## Class-based API
 
 ```ts
